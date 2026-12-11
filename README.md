@@ -156,6 +156,22 @@ Checks without it are not grouped: each appears on its own in the list. Runs and
 
 The dashboard has no authentication: anyone who can reach the Appium port can view screenshots and accept baselines.
 
+## Using with Appium Device Farm
+
+The plugin works alongside [appium-device-farm](https://github.com/AppiumTestDistribution/appium-device-farm). Turn both on; the order doesn't matter:
+
+```bash
+appium server --use-plugins=device-farm,visual-regression --plugin-device-farm-platform=ios
+```
+
+The two dashboards are at `/device-farm` and `/visual-regression`. Both are at the server root, even if you set a base path such as `-pa /wd/hub`.
+
+With a hub and nodes, the hub forwards a session's commands to the node that runs the device, so:
+
+- Install and enable `visual-regression` on every node. Tests still connect to the hub.
+- Screenshots are saved on the node that ran the check, and each node has its own dashboard at `http://<node>:<port>/visual-regression/`.
+- To see everything in one place, nodes can share a network folder as `basePath`. Use a different `project` per node: the save lock only works within one Appium process, so two nodes writing to the same project at once could lose a history entry.
+
 ## Development
 
 ```bash
