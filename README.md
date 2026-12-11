@@ -152,7 +152,7 @@ Checks are grouped into a test run by the capability `appium:visualRun`, for exa
 capabilities: { 'appium:visualRun': process.env.BUILD_NUMBER ?? 'local' }
 ```
 
-Checks without it are grouped by time: checks less than 15 minutes apart form one run.
+Checks without it are not grouped: each appears on its own in the list. Runs and single checks are listed newest first.
 
 The dashboard has no authentication: anyone who can reach the Appium port can view screenshots and accept baselines.
 

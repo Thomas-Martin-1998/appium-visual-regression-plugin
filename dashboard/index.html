@@ -175,6 +175,7 @@
 
   /* test run sections in the sidebar */
   .run-sec + .run-sec { margin-top: 4px; }
+  .loose { margin: 2px 0 4px; }
   .run-head { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: var(--surface); padding: 8px 8px 8px 6px; border-radius: 8px; position: sticky; top: -6px; z-index: 1; }
   .run-head:hover { background: var(--surface-2); }
   .run-head .chev { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; transition: transform .15s; }
@@ -312,8 +313,6 @@
 (() => {
   'use strict';
   const API = './api';
-  /** Unnamed checks less than this far apart belong to the same test run. */
-  const RUN_GAP_MS = 15 * 60 * 1000;
   const ICON = {
     device: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="1.5" width="8" height="13" rx="1.6"/><path d="M7 12.2h2" stroke-linecap="round"/></svg>',
     check: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>',
@@ -335,8 +334,13 @@
   };
   /** name -> { key, screen, device, checks (newest first), latest } */
   let screens = new Map();
-  /** test runs, newest first: { key, name, start, end, checks, review, failed, devices } */
+  /**
+   * Sidebar entries, newest first: test runs (checks sharing appium:visualRun) and single checks
+   * without a run id ({ loose: true }). { key, name, loose, start, end, checks, review, failed, devices }
+   */
   let runs = [];
+  /** The named test runs only, newest first. */
+  let namedRuns = [];
   /** check id -> run */
   let runOf = new Map();
   let reviewIds = new Set();
@@ -422,7 +426,7 @@
   }
 
   async function loadHistory(force) {
-    if (!state.project) { state.history = null; screens = new Map(); runs = []; renderAll(); return; }
+    if (!state.project) { state.history = null; screens = new Map(); runs = []; namedRuns = []; renderAll(); return; }
     const h = await api('/projects/' + encodeURIComponent(state.project));
     const sig = JSON.stringify([h.checks.length, h.checks[0]?.id, h.checks.map((c) => c.acceptedAt || '').join(), h.baselines]);
     $('#updated').textContent = 'Updated ' + clock(new Date().toISOString());
@@ -431,7 +435,7 @@
     state.sig = sig;
     state.history = h;
     buildModel();
-    if (first) { state.openRuns = new Set(runs[0] ? [runs[0].key] : []); state.closedRuns = new Set(); }
+    if (first) { state.openRuns = new Set(namedRuns[0] ? [namedRuns[0].key] : []); state.closedRuns = new Set(); }
     resolveDeepLink();
     renderAll();
   }
@@ -447,25 +451,19 @@
     }
     for (const sc of screens.values()) sc.latest = sc.checks[0];
 
-    // Test runs: checks with the same run name, or unnamed checks close together in time.
+    // Test runs: only checks with a run id (appium:visualRun) are grouped. A check without one is
+    // its own entry in the list.
     const byKey = new Map();
-    let cluster = null;
-    let lastTs = -Infinity;
     for (const c of [...h.checks].reverse()) { // oldest first
-      const ts = Date.parse(c.timestamp);
-      let key;
-      if (c.run) key = 'n:' + c.run;
-      else {
-        if (!cluster || ts - lastTs > RUN_GAP_MS) cluster = 'a:' + c.id;
-        lastTs = ts;
-        key = cluster;
-      }
-      if (!byKey.has(key)) byKey.set(key, { key, name: c.run || null, start: c.timestamp, end: c.timestamp, checks: [] });
+      const key = c.run ? 'n:' + c.run : 'c:' + c.id;
+      if (!byKey.has(key)) byKey.set(key, { key, name: c.run || null, loose: !c.run, start: c.timestamp, end: c.timestamp, checks: [] });
       const r = byKey.get(key);
       r.checks.push(c);
       r.end = c.timestamp;
     }
+    // newest at the top: by the time of the latest check in each entry
     runs = [...byKey.values()].sort((a, b) => b.end.localeCompare(a.end));
+    namedRuns = runs.filter((r) => !r.loose);
     runOf = new Map();
     for (const r of runs) {
       // inside a run: checks waiting for review first, then in the order they were taken
@@ -508,7 +506,7 @@
   /** All visible checks in sidebar order (used for J/K and "x of y"). */
   const visibleChecks = () => visibleRuns().flatMap((x) => x.checks);
 
-  const isOpen = (r) => (state.filter === 'all' ? state.openRuns.has(r.key) : !state.closedRuns.has(r.key));
+  const isOpen = (r) => r.loose || (state.filter === 'all' ? state.openRuns.has(r.key) : !state.closedRuns.has(r.key));
   function revealRun(r) {
     if (!r) return;
     state.openRuns.add(r.key);
@@ -541,7 +539,7 @@
     el.innerHTML = `
       <button class="stat" data-f="review"><span class="dot ${reviewIds.size ? 'failed' : 'passed'}"></span><b>${reviewIds.size}</b> to review</button>
       <span class="stat opt"><span class="dot passed"></span><b>${passing}</b> of ${latest.length} screens passing</span>
-      <button class="stat opt" data-f="all"><b>${runs.length}</b> test run${runs.length === 1 ? '' : 's'}</button>`;
+      <button class="stat opt" data-f="all"><b>${namedRuns.length}</b> test run${namedRuns.length === 1 ? '' : 's'}</button>`;
   }
 
   function renderDeviceFilter() {
@@ -567,6 +565,7 @@
       return;
     }
     el.innerHTML = vis.map(({ run: r, checks }) => {
+      if (r.loose) return `<div class="loose">${checks.map(itemHtml).join('')}</div>`;
       const open = isOpen(r);
       const parts = [`${r.checks.length} check${r.checks.length === 1 ? '' : 's'}`];
       if (r.name) parts.push(runDate(r.start));
@@ -574,11 +573,11 @@
       const badge = r.review ? `<span class="pill failed">${r.review} to review</span>`
         : r.failed ? `<span class="pill failed">${r.failed} failed</span>`
           : `<span class="pill passed">${ICON.check.replace('<svg', '<svg width="11" height="11"')} Passed</span>`;
-      return `<section class="run-sec ${open ? '' : 'closed'} ${r === runs[0] ? 'latest' : ''}">
+      return `<section class="run-sec ${open ? '' : 'closed'} ${r === namedRuns[0] ? 'latest' : ''}">
         <button class="run-head" data-toggle="${esc(r.key)}" aria-expanded="${open}" title="${esc(fullTime(r.start))} – ${esc(clock(r.end))}">
           <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6l4 4 4-4"/></svg>
           <div class="rmain">
-            <div class="rt">${esc(runTitle(r))}${r === runs[0] ? '<span class="latest-tag">LATEST</span>' : ''}</div>
+            <div class="rt">${esc(runTitle(r))}${r === namedRuns[0] ? '<span class="latest-tag">LATEST</span>' : ''}</div>
             <div class="rs">${esc(parts.join(' · '))}</div>
           </div>
           ${badge}
@@ -659,7 +658,7 @@
       <div class="detail-head">
         <h1>${esc(human(sc.screen))}</h1>
         ${sc.device ? `<span class="chip">${ICON.device}${esc(human(sc.device))}</span>` : ''}
-        ${run ? `<span class="chip run-chip" data-reveal="${esc(run.key)}" title="Test run">${ICON.play}${esc(runTitle(run))}</span>` : ''}
+        ${run && !run.loose ? `<span class="chip run-chip" data-reveal="${esc(run.key)}" title="Test run">${ICON.play}${esc(runTitle(run))}</span>` : ''}
         <span class="pill ${s}">${statusLabel(c)}</span>
         <span class="spacer"></span>
         <span class="nav">${idx >= 0 ? `${idx + 1} of ${list.length}` : ''}
