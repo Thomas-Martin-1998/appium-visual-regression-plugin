@@ -6,6 +6,8 @@ Simple visual regression for Appium 2 / 3.
 - **Dashboard** on the Appium port (`http://localhost:4723/visual-regression/`): baseline on the left, actual on the right (toggle to the diff), accept the actual as the new baseline, browse history per project.
 - Screenshots live in three folders per project: `baseline`, `actual`, `diff`.
 
+![The dashboard: a test run in the sidebar, baseline and actual side by side, and the screen's history across test runs](https://raw.githubusercontent.com/Thomas-Martin-1998/appium-visual-regression-plugin/main/docs/dashboard.webp)
+
 ## Install
 
 ```bash
