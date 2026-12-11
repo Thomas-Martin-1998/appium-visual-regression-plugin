@@ -1,6 +1,6 @@
 {
   "name": "appium-visual-regression-plugin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Appium plugin for simple visual regression: screenshot vs baseline comparison with a review dashboard served on the Appium port.",
   "main": "lib/plugin.js",
   "license": "MIT",
