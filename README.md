@@ -133,10 +133,24 @@ assert result["passed"], result["dashboardUrl"]
 
 Open `http://<appium-host>:<port>/visual-regression/`.
 
-- Pick a project at the top; projects are discovered from the folders under `basePath`.
-- **Needs review** lists the latest run of each screen/device that failed and has not been accepted. **Failed** and **All** show the full history.
-- Baseline on the left, actual on the right; **Diff** (or the `D` key) switches the right side to the diff image. Click an image to enlarge it; ↑/↓ move through the list.
-- **Accept as new baseline** copies that run's actual screenshot over the baseline.
+- Pick a **project** at the top. Projects are discovered from the folders under `basePath`.
+- The sidebar groups checks by **test run**, newest first; each run shows how many checks it has, its devices and whether anything needs review. **To review** lists the latest check of each screen that failed and hasn't been accepted, **Failed** lists every failed check, and **All** shows every run (older runs start collapsed). Search by screen or filter by device.
+- **Side by side**: baseline on the left, actual on the right; **Diff** switches the right side to the diff image (changed pixels in red). **Swipe** overlays the two with a draggable divider. **Fit / 100%** switches between fitting the screen and actual pixels (the panes scroll together).
+- **Accept as baseline** copies the check's screenshot over the baseline, then moves on to the next check to review. Only the latest check of a screen can be accepted.
+- Under the images, **This screen across test runs** shows every check of that screen/device; click one to open it.
+- Links from a check result's `dashboardUrl` open that exact check.
+
+Keyboard: <kbd>J</kbd>/<kbd>K</kbd> next/previous check, <kbd>D</kbd> diff, <kbd>S</kbd> swipe, <kbd>F</kbd> fit/100%, <kbd>A</kbd> accept, <kbd>/</kbd> search, <kbd>?</kbd> all shortcuts.
+
+### Test runs
+
+Checks are grouped into a test run by the capability `appium:visualRun`, for example your CI build number:
+
+```js
+capabilities: { 'appium:visualRun': process.env.BUILD_NUMBER ?? 'local' }
+```
+
+Checks without it are grouped by time: checks less than 15 minutes apart form one run.
 
 The dashboard has no authentication: anyone who can reach the Appium port can view screenshots and accept baselines.
 

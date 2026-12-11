@@ -32,6 +32,7 @@ async function main() {
       'appium:deviceName': 'Fake Phone',
       'appium:app': require.resolve('@appium/fake-driver/test/fixtures/app.xml'),
       'appium:visualProject': projectCap,
+      'appium:visualRun': 'e2e-run',
     },
   });
 
@@ -49,6 +50,8 @@ async function main() {
     assert.equal(first.project, project);
     assert.equal(first.name, `${screen}-Fake_Phone_15`);
     assert.equal(path.basename(first.baselinePath), `${screen}-Fake_Phone_15.png`);
+    const hist = await (await fetch(`${origin}/visual-regression/api/projects/${project}`)).json();
+    assert.equal(hist.checks.find((c) => c.id === first.id).run, 'e2e-run');
 
     // REST endpoint variant
     const res = await fetch(`${origin}/session/${driver.sessionId}/visual-regression/check`, {
