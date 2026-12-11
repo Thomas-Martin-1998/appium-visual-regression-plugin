@@ -1,0 +1,47 @@
+{
+  "name": "appium-visual-regression-plugin",
+  "version": "0.1.0",
+  "description": "Appium plugin for simple visual regression: screenshot vs baseline comparison with a review dashboard served on the Appium port.",
+  "main": "lib/plugin.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Thomas-Martin-1998/appium-visual-regression-plugin.git"
+  },
+  "homepage": "https://github.com/Thomas-Martin-1998/appium-visual-regression-plugin#readme",
+  "keywords": [
+    "appium",
+    "appium-plugin",
+    "visual-regression",
+    "screenshot",
+    "pixelmatch"
+  ],
+  "files": [
+    "lib",
+    "dashboard",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "appium": {
+    "pluginName": "visual-regression",
+    "mainClass": "VisualRegressionPlugin",
+    "schema": "./lib/schema.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "peerDependencies": {
+    "appium": "^2.0.0 || ^3.0.0"
+  },
+  "dependencies": {
+    "pixelmatch": "^5.3.0",
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@appium/fake-driver": "^5.7.3",
+    "appium": "^3.9.1",
+    "webdriverio": "^10.1.0"
+  }
+}

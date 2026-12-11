@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual Regression</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --border: #e2e5ea; --text: #1d2330; --muted: #6b7385;
+    --accent: #2f6fed; --pass: #1f9d55; --fail: #d64545; --new: #7a5af8; --warn-bg: #fff6e0; --warn: #8a5a00;
+    --sel: #eaf1ff; --checker: #e9ebef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161b; --panel: #1c1f26; --border: #2c313b; --text: #e6e8ee; --muted: #9098a9;
+      --accent: #6b9bff; --pass: #3fbf78; --fail: #f06a6a; --new: #a08bff; --warn-bg: #3a2f12; --warn: #f0c66b;
+      --sel: #24304a; --checker: #262a33;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 600; }
+  select, input[type=search], button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; border-right: 1px solid var(--border); }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--sel); color: var(--accent); font-weight: 600; }
+  .spacer { flex: 1; }
+  .muted { color: var(--muted); }
+  main { flex: 1; display: flex; min-height: 0; }
+  aside { width: 320px; border-right: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  aside .filters { padding: 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  aside .filters .row { display: flex; gap: 6px; }
+  aside .filters input { flex: 1; min-width: 0; }
+  aside .filters select { max-width: 45%; }
+  #list { overflow-y: auto; flex: 1; }
+  .item { padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; display: grid; grid-template-columns: 10px 1fr auto; gap: 4px 10px; align-items: center; }
+  .item:hover { background: var(--bg); }
+  .item.sel { background: var(--sel); }
+  .item .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .meta { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .s-passed { background: var(--pass); } .s-failed { background: var(--fail); } .s-new { background: var(--new); }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; white-space: nowrap; }
+  .b-passed { color: var(--pass); } .b-failed { color: var(--fail); } .b-new { color: var(--new); } .b-accepted { color: var(--accent); }
+  #detail { flex: 1; overflow: auto; padding: 16px 20px; min-width: 0; }
+  .empty { margin: 15vh auto; text-align: center; color: var(--muted); max-width: 420px; }
+  .dhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .dhead h2 { margin: 0; font-size: 18px; }
+  .facts { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .facts b { color: var(--text); font-weight: 600; }
+  .warn { background: var(--warn-bg); color: var(--warn); padding: 8px 12px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .pane { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+  .pane .ph { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--border); font-weight: 600; min-height: 44px; }
+  .pane .img { padding: 12px; display: flex; justify-content: center; align-items: flex-start;
+    background-color: var(--checker); background-image: linear-gradient(45deg, var(--panel) 25%, transparent 25%, transparent 75%, var(--panel) 75%), linear-gradient(45deg, var(--panel) 25%, transparent 25%, transparent 75%, var(--panel) 75%);
+    background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+  .pane img { max-width: 100%; max-height: calc(100vh - 260px); object-fit: contain; box-shadow: 0 1px 4px rgba(0,0,0,.2); cursor: zoom-in; }
+  .pane .none { padding: 40px; color: var(--muted); }
+  #toast { position: fixed; bottom: 18px; right: 18px; background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: .95; }
+  #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; cursor: zoom-out; z-index: 10; }
+  #zoom img { max-width: 96vw; max-height: 96vh; }
+  kbd { font-size: 11px; border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; }
+  @media (max-width: 900px) { aside { width: 240px; } .compare { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Visual Regression</h1>
+  <label class="muted" for="project">Project</label>
+  <select id="project"></select>
+  <span id="summary" class="muted"></span>
+  <span class="spacer"></span>
+  <button id="refresh" title="Reload history">Refresh</button>
+</header>
+<main>
+  <aside>
+    <div class="filters">
+      <div class="seg" id="filter">
+        <button data-f="review" class="on">Needs review</button>
+        <button data-f="failed">Failed</button>
+        <button data-f="all">All</button>
+      </div>
+      <div class="row">
+        <input type="search" id="search" placeholder="Filter by screen">
+        <select id="device" title="Device"><option value="">All devices</option></select>
+      </div>
+    </div>
+    <div id="list"></div>
+  </aside>
+  <section id="detail"><div class="empty">Loading…</div></section>
+</main>
+<div id="toast"></div>
+<div id="zoom"><img alt=""></div>
+
+<script>
+(() => {
+  const API = './api';
+  const state = { projects: [], project: null, history: null, filter: 'review', search: '', device: '', checkId: null, view: 'actual' };
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function readHash() {
+    const p = new URLSearchParams(location.hash.slice(1));
+    return { project: p.get('project'), check: p.get('check') };
+  }
+  function writeHash() {
+    const p = new URLSearchParams();
+    if (state.project) p.set('project', state.project);
+    if (state.checkId) p.set('check', state.checkId);
+    history.replaceState(null, '', '#' + p.toString());
+  }
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+  async function api(path, opts) {
+    const res = await fetch(API + path, opts);
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || res.statusText);
+    return body;
+  }
+  function img(folder, file, v) {
+    return `./images/${encodeURIComponent(state.project)}/${folder}/${encodeURIComponent(file)}${v ? '?v=' + encodeURIComponent(v) : ''}`;
+  }
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+  // entries from before screen/device were separate args only have a name
+  const screenOf = (c) => c.screen ?? c.name;
+  const deviceOf = (c) => c.device ?? c.deviceName ?? '';
+  const pct = (n) => (n === 0 ? '0' : n < 0.01 ? '<0.01' : (+n).toFixed(2)) + '%';
+
+  async function loadProjects() {
+    const { projects, defaultProject } = await api('/projects');
+    state.projects = projects;
+    const want = readHash().project || state.project ||
+      (projects.find((p) => p.name === defaultProject) || projects.find((p) => p.needsReview) || projects[0] || {}).name;
+    const sel = $('#project');
+    sel.innerHTML = projects.length
+      ? projects.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}${p.needsReview ? ` (${p.needsReview} to review)` : ''}</option>`).join('')
+      : '<option value="">No projects yet</option>';
+    if (want && projects.some((p) => p.name === want)) { sel.value = want; state.project = want; }
+    else state.project = projects[0]?.name ?? null;
+  }
+
+  async function loadHistory() {
+    if (!state.project) { state.history = null; render(); return; }
+    state.history = await api('/projects/' + encodeURIComponent(state.project));
+    const review = new Set(state.history.needsReview);
+    state.history.checks.forEach((c) => { c.needsReview = review.has(c.id); });
+    const devices = [...new Set(state.history.checks.map(deviceOf).filter(Boolean))].sort();
+    if (state.device && !devices.includes(state.device)) state.device = '';
+    $('#device').innerHTML = '<option value="">All devices</option>' +
+      devices.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    $('#device').value = state.device;
+    render();
+  }
+
+  function visibleChecks() {
+    if (!state.history) return [];
+    const q = state.search.toLowerCase();
+    return state.history.checks.filter((c) => {
+      if (q && !screenOf(c).toLowerCase().includes(q)) return false;
+      if (state.device && deviceOf(c) !== state.device) return false;
+      if (state.filter === 'review') return c.needsReview;
+      if (state.filter === 'failed') return c.status === 'failed';
+      return true;
+    });
+  }
+
+  function render() {
+    const h = state.history;
+    $('#summary').textContent = h
+      ? `${h.checks.length} runs · ${Object.keys(h.baselines).length} baselines · ${h.needsReview.length} to review`
+      : '';
+    const checks = visibleChecks();
+    if (state.checkId && !h?.checks.some((c) => c.id === state.checkId)) state.checkId = null;
+    if (!state.checkId && checks.length) state.checkId = checks[0].id;
+    $('#list').innerHTML = checks.length ? checks.map((c) => `
+      <div class="item ${c.id === state.checkId ? 'sel' : ''}" data-id="${esc(c.id)}">
+        <span class="dot s-${esc(c.status)}"></span>
+        <span class="name" title="${esc(c.name)}">${esc(screenOf(c))}</span>
+        <span>${c.acceptedAt ? '<span class="badge b-accepted">accepted</span>' : `<span class="badge b-${esc(c.status)}">${c.status === 'new' ? 'new' : pct(c.diffPercent)}</span>`}</span>
+        <span class="meta">${deviceOf(c) ? esc(deviceOf(c)) + ' · ' : ''}${fmtTime(c.timestamp)}</span>
+      </div>`).join('')
+      : `<div class="empty" style="margin:30px 12px">${!h ? '' : state.filter === 'review' ? 'Nothing to review 🎉' : 'No runs match.'}</div>`;
+    writeHash();
+    renderDetail();
+  }
+
+  function renderDetail() {
+    const el = $('#detail');
+    const h = state.history;
+    if (!state.project) {
+      el.innerHTML = `<div class="empty"><h3>No visual checks yet</h3>Run <code>driver.execute('visual: check', { name: 'home' })</code> in a test session and the results show up here.</div>`;
+      return;
+    }
+    const c = h?.checks.find((x) => x.id === state.checkId);
+    if (!c) { el.innerHTML = `<div class="empty">Select a run on the left.</div>`; return; }
+
+    const current = h.baselines[c.name];
+    const baselineChanged = current && c.baselineAt && current.updatedAt !== c.baselineAt && current.fromCheck !== c.id;
+    const canDiff = !!c.diff;
+    if (!canDiff && state.view === 'diff') state.view = 'actual';
+    const latestOfName = h.checks.find((x) => x.name === c.name);
+    const acceptable = !c.acceptedAt && c.status !== 'new' && !(current && current.fromCheck === c.id);
+
+    el.innerHTML = `
+      <div class="dhead">
+        <h2>${esc(screenOf(c))}</h2>
+        ${deviceOf(c) ? `<span class="muted">${esc(deviceOf(c))}</span>` : ''}
+        <span class="badge b-${esc(c.status)}">${esc(c.status)}</span>
+        ${c.acceptedAt ? `<span class="badge b-accepted">accepted ${fmtTime(c.acceptedAt)}</span>` : ''}
+        <span class="spacer"></span>
+        <button class="primary" id="accept" ${acceptable ? '' : 'disabled'} title="Copy this run's actual screenshot over the baseline">Accept as new baseline</button>
+      </div>
+      <div class="facts">
+        <span>Difference <b>${pct(c.diffPercent)}</b> (${(c.diffPixels ?? 0).toLocaleString()} px)</span>
+        <span>Tolerance <b>${pct(c.tolerance ?? 0)}</b></span>
+        <span>Size <b>${c.width}×${c.height}</b>${c.sizeMismatch ? ' <b style="color:var(--fail)">size differs from baseline</b>' : ''}</span>
+        <span>${fmtTime(c.timestamp)}</span>
+        ${c.platformName ? `<span>Platform <b>${esc(c.platformName)}</b></span>` : ''}
+        <span>Image <b>${esc(c.baseline)}</b></span>
+        ${c.sessionId ? `<span title="Appium session">Session <b>${esc(c.sessionId.slice(0, 8))}</b></span>` : ''}
+      </div>
+      ${baselineChanged ? `<div class="warn">The baseline for <b>${esc(c.name)}</b> has been replaced since this run, so the baseline shown is newer than the one this run was compared with. The diff image is from the original comparison.</div>` : ''}
+      ${latestOfName && latestOfName.id !== c.id && acceptable ? `<div class="warn">This is not the latest run of <b>${esc(c.name)}</b>. Accepting it makes an older screenshot the baseline.</div>` : ''}
+      <div class="compare">
+        <div class="pane">
+          <div class="ph">Baseline</div>
+          <div class="img"><img src="${img('baseline', c.baseline, current?.updatedAt)}" alt="Baseline" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'none',textContent:'Baseline missing'}))"></div>
+        </div>
+        <div class="pane">
+          <div class="ph">
+            <span>${state.view === 'diff' ? 'Diff' : 'Actual'}</span>
+            <span class="seg" id="view">
+              <button data-v="actual" class="${state.view === 'actual' ? 'on' : ''}">Actual</button>
+              <button data-v="diff" class="${state.view === 'diff' ? 'on' : ''}" ${canDiff ? '' : 'disabled title="No pixel differences"'}>Diff <kbd>D</kbd></button>
+            </span>
+          </div>
+          <div class="img"><img src="${state.view === 'diff' ? img('diff', c.diff) : img('actual', c.actual)}" alt="${state.view}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'none',textContent:'Image no longer available'}))"></div>
+        </div>
+      </div>`;
+  }
+
+  async function accept() {
+    const c = state.history?.checks.find((x) => x.id === state.checkId);
+    if (!c) return;
+    if (!confirm(`Replace the baseline of "${c.name}" with this run's actual screenshot?`)) return;
+    try {
+      await api(`/projects/${encodeURIComponent(state.project)}/checks/${encodeURIComponent(c.id)}/accept`, { method: 'POST' });
+      toast(`Baseline for "${c.name}" updated`);
+      await loadProjects();
+      await loadHistory();
+    } catch (err) { toast('Accept failed: ' + err.message); }
+  }
+
+  async function reload() {
+    try { await loadProjects(); await loadHistory(); }
+    catch (err) { $('#detail').innerHTML = `<div class="empty">Could not load: ${esc(err.message)}</div>`; }
+  }
+
+  $('#project').addEventListener('change', (e) => { state.project = e.target.value; state.checkId = null; writeHash(); loadHistory(); });
+  $('#refresh').addEventListener('click', reload);
+  $('#search').addEventListener('input', (e) => { state.search = e.target.value; render(); });
+  $('#device').addEventListener('change', (e) => { state.device = e.target.value; state.checkId = null; render(); });
+  $('#filter').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.filter = b.dataset.f; state.checkId = null;
+    document.querySelectorAll('#filter button').forEach((x) => x.classList.toggle('on', x === b));
+    render();
+  });
+  $('#list').addEventListener('click', (e) => {
+    const it = e.target.closest('.item'); if (!it) return;
+    state.checkId = it.dataset.id; render();
+  });
+  $('#detail').addEventListener('click', (e) => {
+    if (e.target.id === 'accept') return accept();
+    const v = e.target.closest('#view button');
+    if (v && !v.disabled) { state.view = v.dataset.v; renderDetail(); return; }
+    if (e.target.tagName === 'IMG') { $('#zoom img').src = e.target.src; $('#zoom').style.display = 'flex'; }
+  });
+  window.addEventListener('hashchange', () => {
+    const h = readHash();
+    if (h.project && h.project !== state.project) { state.project = h.project; state.checkId = h.check; reload(); }
+    else if (h.check && h.check !== state.checkId) { state.checkId = h.check; render(); }
+  });
+  $('#zoom').addEventListener('click', () => { $('#zoom').style.display = 'none'; });
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input, select, textarea')) return;
+    if (e.key === 'Escape') $('#zoom').style.display = 'none';
+    if (e.key.toLowerCase() === 'd') {
+      const c = state.history?.checks.find((x) => x.id === state.checkId);
+      if (c?.diff) { state.view = state.view === 'diff' ? 'actual' : 'diff'; renderDetail(); }
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const list = visibleChecks(); const i = list.findIndex((x) => x.id === state.checkId);
+      const next = list[i + (e.key === 'ArrowDown' ? 1 : -1)];
+      if (next) { e.preventDefault(); state.checkId = next.id; render(); document.querySelector('.item.sel')?.scrollIntoView({ block: 'nearest' }); }
+    }
+  });
+
+  // A deep link to a specific run should show it even if it is not in the default filter.
+  const initial = readHash();
+  if (initial.check) { state.checkId = initial.check; state.filter = 'all'; document.querySelectorAll('#filter button').forEach((x) => x.classList.toggle('on', x.dataset.f === 'all')); }
+  reload();
+  setInterval(() => { if (!document.hidden) reload(); }, 15000);
+})();
+</script>
+</body>
+</html>
